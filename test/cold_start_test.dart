@@ -105,7 +105,7 @@ class _LiveChannel extends StreamChannelMixin<dynamic>
 void main() {
   setUp(() {
     // Shrink the warm-up window so the give-up path is provable in a second
-    // rather than in the 22s a real user would wait.
+    // rather than in the ~61s a real user would wait.
     OnlineClient.coldStartBaseDelay = const Duration(milliseconds: 2);
     _DeadChannel.built = 0;
     _DeadChannel.factory = () {
@@ -198,8 +198,8 @@ void main() {
         async.flushMicrotasks();
 
         // setUp shrinks coldStartBaseDelay to 2ms, so the whole budget is
-        // ~110ms. Elapse well inside it: the point is that we are still
-        // waiting and still retrying, not that we survive forever.
+        // 2ms * (1+2+...+17) = ~306ms. Elapse well inside it: the point is that
+        // we are still waiting and still retrying, not that we survive forever.
         async.elapse(const Duration(milliseconds: 50));
         async.flushMicrotasks();
 
@@ -229,9 +229,10 @@ void main() {
     });
 
     test('the cold-start budget outlasts the old 15.5s reconnect budget', () {
-      // The specific regression: Render needs ~13.6s+ to wake, and the old
-      // path was gone at 15.5s with the wrong message. Use the real budget
-      // geometry and prove it is still waiting at the point the old one died.
+      // The specific regression: Render needs tens of seconds to wake, and the
+      // old path was gone at 15.5s with the wrong message. Use the real budget
+      // geometry and prove it is still waiting at the point the old one died,
+      // and still waiting at Render's documented "about one minute" mark.
       OnlineClient.coldStartBaseDelay = const Duration(milliseconds: 400);
       addTearDown(() => OnlineClient.coldStartBaseDelay =
           const Duration(milliseconds: 2));
@@ -247,7 +248,18 @@ void main() {
           client.status,
           isNot(OnlineStatus.error),
           reason: '15.5s was where the reconnect budget died; the cold-start '
-              'budget is 400ms * (1+2+...+10) = 22s',
+              'budget is 400ms * (1+2+...+17) = 61.2s',
+        );
+        expect(client.waitingForColdStart, isTrue);
+
+        // 59.5s: still inside the budget, and past the minute Render quotes.
+        async.elapse(const Duration(milliseconds: 44000));
+        async.flushMicrotasks();
+
+        expect(
+          client.status,
+          isNot(OnlineStatus.error),
+          reason: 'the window must cover a ~60s free-tier wake, not stop short',
         );
         expect(client.waitingForColdStart, isTrue);
 
@@ -263,7 +275,7 @@ void main() {
         final client = build();
         client.connect();
 
-        async.elapse(const Duration(seconds: 60));
+        async.elapse(const Duration(seconds: 70));
         async.flushMicrotasks();
 
         expect(client.status, OnlineStatus.error);

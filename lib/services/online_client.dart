@@ -441,7 +441,9 @@ class OnlineClient extends ChangeNotifier {
   /// 4.5 seconds, which is not a cold start — Render's free box routinely takes
   /// tens of seconds — so a player who opened the leaderboard on a quiet server
   /// was told "could not reach" about a service that was merely asleep. The
-  /// delay now doubles, matching the socket's 10-attempt budget.
+  /// delay now doubles from [retryDelay] and stops doubling after five steps,
+  /// so the ten attempts span about the same minute as the socket's cold-start
+  /// window instead of the ~3.4 minutes an uncapped doubling reaches.
   ///
   /// A 4xx is a settled answer and is never retried; only a refusal or a 5xx
   /// is worth waiting out.
@@ -462,6 +464,16 @@ class OnlineClient extends ChangeNotifier {
     }
     return 'a ${body.length}-byte body that is not JSON';
   }
+
+  /// Gap before retry number [attempt] (1-based) of [fetchLeaderboard].
+  ///
+  /// Doubles from [retryDelay] and stops doubling after five steps. The cap is
+  /// what keeps the ten-attempt sequence near the socket's cold-start minute:
+  /// uncapped, the same attempts wait ~3.4 minutes, which is a hang rather
+  /// than patience. A named helper so a test can sum the real schedule instead
+  /// of re-deriving it (and drifting from it).
+  static Duration leaderboardRetryGap(int attempt, Duration retryDelay) =>
+      retryDelay * (1 << min(attempt - 1, 5));
 
   static Future<LeaderboardData> fetchLeaderboard(
     String serverUrl, {
@@ -486,11 +498,12 @@ class OnlineClient extends ChangeNotifier {
     try {
       Object? pending;
       for (var attempt = 0; attempt < attempts; attempt++) {
-        // Doubling backoff: 400ms * (1+2+...+9) is ~18s of waiting, past a
-        // free-tier cold start, while the early attempts stay quick so a server
-        // that is only briefly busy is not made to wait.
+        // Doubling backoff, capped after five doublings: the nine gaps total
+        // 400ms * (1+2+4+8+16+32+32+32+32) = 63.6s, so a sleeping host gets
+        // about the same minute the socket waits, while the early attempts
+        // stay quick for a server that is only briefly busy.
         if (attempt > 0) {
-          await Future<void>.delayed(retryDelay * (1 << (attempt - 1)));
+          await Future<void>.delayed(leaderboardRetryGap(attempt, retryDelay));
         }
         try {
           final resp = await client.get(base).timeout(timeout);
@@ -796,7 +809,7 @@ class OnlineClient extends ChangeNotifier {
   /// Only the first was caught. The second reached [_onClosed], which spends
   /// the *reconnect* budget: 5 attempts at 500ms doubling, 15.5s total, ending
   /// in "Connection lost — could not reach the server". That is shorter than
-  /// the 22s cold-start window, and it reports a dropped connection for
+  /// the ~61s cold-start window, and it reports a dropped connection for
   /// something that never connected — which is exactly what a player pressing
   /// Play against a sleeping free-tier host hits.
   bool _scheduleColdStart() {
@@ -824,12 +837,16 @@ class OnlineClient extends ChangeNotifier {
   int _coldStartAttempts = 0;
 
   /// How many times to re-probe before giving up. With the delay below this is
-  /// 400ms * (1+2+...+10) = 22s of wake-up, comfortably past a free-tier cold
-  /// start.
-  static const maxColdStartAttempts = 10;
+  /// 400ms * (1+2+...+17) = 61.2s of wake-up, which covers Render's documented
+  /// "about one minute" wake for a free instance. The old 22s window stopped
+  /// just short of it, so the first player after a long idle spell could still
+  /// land on the retry message.
+  static const maxColdStartAttempts = 17;
 
-  /// First re-probe delay; each subsequent attempt doubles it. Not final so
-  /// tests can shrink it rather than spend 22 seconds proving it gives up.
+  /// First re-probe delay. Each attempt waits one step longer than the last
+  /// (linear, not doubling): early probes stay quick, and the late ones are
+  /// seconds apart rather than a tight loop. Not final so tests can shrink it
+  /// rather than spend a minute proving it gives up.
   static Duration coldStartBaseDelay = const Duration(milliseconds: 400);
 
   /// Re-opens the socket from an [OnlineStatus.error] surface, after the
