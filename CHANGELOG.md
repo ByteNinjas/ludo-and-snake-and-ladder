@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project is maintained with [git-cliff](https://git-cliff.org).
 
 ## Unreleased
+### Fixed
+- Fix(client): wait out a full minute before reporting a dead server
+### Other
+- Ci(render): use autoDeployTrigger instead of the deprecated autoDeploy
+## [v1.4.0] - 2026-11-01
 ### Added
 - Feat(admin): transport sessions as HttpOnly cookies on the TTL window
 - Feat(server): hash admin passwords with bcrypt at cost 12
