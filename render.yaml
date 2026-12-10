@@ -27,7 +27,11 @@ services:
     # which bounced players off the server mid-session for work they never
     # chose to ship. Now ONLY release.yaml fires this service's deploy hook
     # (RENDER_DEPLOY_HOOK_URL secret) when a `v*` tag's GitHub Release lands.
-    autoDeploy: false
+    #
+    # `autoDeployTrigger` is the current spelling; the older `autoDeploy`
+    # boolean still works but Render has deprecated it. Same meaning: `off`
+    # means no Git-triggered deploy, only the hook.
+    autoDeployTrigger: 'off'
     envVars:
       - key: TURSO_DATABASE_URL
         sync: false # your libsql://... URL
