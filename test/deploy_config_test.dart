@@ -194,8 +194,13 @@ void main() {
       // sockets mid-session. Deploys now originate from release.yaml's
       // Render deploy hook when the GitHub Release ships, and from nowhere
       // else.
-      expect(render, contains('autoDeploy: false'),
+      expect(render, contains("autoDeployTrigger: 'off'"),
           reason: 'a promotion merge must not restart a running game server');
+      // `autoDeploy: false` is the deprecated spelling of the same setting.
+      // It works today, but Render will eventually drop it — and a silently
+      // ignored field means Git deploys come back on.
+      expect(render, isNot(contains('autoDeploy:')),
+          reason: 'use autoDeployTrigger, not the deprecated boolean');
     });
   });
 

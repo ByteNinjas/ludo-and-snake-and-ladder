@@ -171,7 +171,7 @@ void main() {
           MockClient((_) async => http.Response('Internal Server Error', 500));
       await expectLater(
         // retryDelay is shrunk: a 5xx is retried, and at the production backoff
-        // this test would sit through the full ~18s cold-start window.
+        // this test would sit through the full ~64s cold-start window.
         OnlineClient.fetchLeaderboard('ws://example.test/ws',
             httpClient: client, retryDelay: const Duration(milliseconds: 1)),
         throwsA(isA<LeaderboardServerException>()
@@ -194,9 +194,10 @@ void main() {
     test('a refusal is waited out rather than reported immediately', () async {
       // A sleeping host *refuses* connections while it wakes, so every attempt
       // fails instantly and a short flat retry budget is spent in seconds. The
-      // production settings are 10 attempts doubling from 400ms (~18s); this
-      // proves the server that answers on the 4th try is reached, using a tiny
-      // delay so the test does not actually sit through 18 seconds.
+      // production schedule is ten attempts doubling from 400ms and capped
+      // after five doublings (~64s); this proves the server that answers on the
+      // 4th try is reached, using a tiny delay so the test does not actually
+      // sit through a minute.
       var calls = 0;
       final client = MockClient((_) async {
         calls++;
@@ -211,13 +212,24 @@ void main() {
       expect(data.games, 2);
     });
 
-    test('the default budget is long enough for a cold start', () {
-      // 400ms * (1+2+...+9) ~= 18s. The old flat 5 x 900ms was 4.5s, which is
-      // not a cold start — that mismatch is why a merely-asleep server was
-      // reported as unreachable.
-      final budget = [for (var i = 0; i < 9; i++) 400 * (1 << i)].fold(0, (a, b) => a + b);
-      expect(budget, greaterThanOrEqualTo(15000),
+    test('the default budget is long enough for a cold start, but not a hang',
+        () {
+      // Sum the schedule the client actually uses — the gaps before attempts
+      // 1..9 of the ten-attempt default. The old flat 5 x 900ms was 4.5s,
+      // which is not a cold start; an uncapped doubling is ~3.4 minutes, which
+      // is a hang. Production must land near the socket's cold-start minute.
+      final budget = [
+        for (var attempt = 1; attempt < 10; attempt++)
+          OnlineClient.leaderboardRetryGap(
+            attempt,
+            const Duration(milliseconds: 400),
+          ).inMilliseconds,
+      ].fold<int>(0, (a, b) => a + b);
+
+      expect(budget, greaterThanOrEqualTo(60000),
           reason: 'the wait must cover a free-tier wake-up');
+      expect(budget, lessThanOrEqualTo(90000),
+          reason: 'and must not become a multi-minute hang');
     });
     group('a 200 that is not the API', () {
       // Verified against the real deployment: with GAME_SERVER_URL missing
@@ -238,7 +250,7 @@ void main() {
               .having((e) => e.body, 'body', contains('HTML page'))),
         );
         // A wrong server is not a flaky one. Retrying it would spend the whole
-        // ~18s cold-start budget and then fail with a FormatException naming
+        // ~64s cold-start budget and then fail with a FormatException naming
         // nothing at all.
         expect(calls, 1,
             reason: 'a deterministic wrong-server answer must not be retried');

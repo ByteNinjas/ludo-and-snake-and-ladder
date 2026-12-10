@@ -308,17 +308,17 @@ Release with every distributable is published first, then the same run fires
 the two hosting deploy hooks — the Netlify site and the Render server both
 follow the tag. Merging into `dev` or promoting dev→`main` changes nothing
 for players: `netlify.toml`'s `ignore` command skips every Git-triggered
-build and `render.yaml` turns `autoDeploy` off, so neither host deploys from
-git activity anymore. The hooks are GitHub secrets the release workflow
-requires:
+build and `render.yaml` sets `autoDeployTrigger: 'off'`, so neither host
+deploys from git activity anymore. The hooks are GitHub secrets the release
+workflow requires:
 
 - `NETLIFY_DEPLOY_HOOK_URL` — Site settings → Build & deploy → Build hooks →
   Add build hook (name it `v* release`; scope: Production deploy).
 - `RENDER_DEPLOY_HOOK_URL` — the service that runs the game server →
   Settings → Deploy hook → Add. If that service was created as a Blueprint,
-  the committed `autoDeploy: false` flips the dashboard setting on the next
-  sync; otherwise turn Auto-Deploy off yourself once, or it keeps deploying
-  every not-yet-gated main push.
+  the committed `autoDeployTrigger: 'off'` flips the dashboard setting on the
+  next sync; otherwise turn Auto-Deploy off yourself once, or it keeps
+  deploying every not-yet-gated main push.
 
 A deployment is a rebuild of
 `main`'s tip, so cut the tag on the exact commit meant to ship (the release
@@ -329,10 +329,10 @@ adding them deploys both hosts in one pass; hook-triggered builds ignore
 
 **Cold starts.** Render's free plan sleeps after ~15 idle minutes, and the
 proxy refuses connections until the process is listening again. That is a wait,
-not a failure, so the client re-probes for up to ~22s and shows *"Starting the
+not a failure, so the client re-probes for up to ~61s and shows *"Starting the
 game server…"* with an explanation, rather than reporting an error to someone
 who merely pressed Play a moment early. The leaderboard fetch is patient for
-the same reason (5 attempts, 10s each).
+the same reason (10 attempts, 10s each, backoff capped near a minute).
 
 <details>
 <summary>Netlify's stock image has no Flutter — <code>netlify.toml</code> installs the SDK</summary>
