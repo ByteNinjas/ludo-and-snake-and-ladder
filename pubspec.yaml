@@ -59,7 +59,7 @@ dependencies:
   # (MediaStreamWeb / HTMLAudioElement); both are direct deps because the
   # voice code imports them itself, not only via flutter_webrtc.
   flutter_webrtc: ^1.6.3
-  dart_webrtc: ^1.8.2
+  dart_webrtc: ^1.9.0
   web: ^1.1.2
   record: ^7.2.0
   path_provider: ^2.1.6
