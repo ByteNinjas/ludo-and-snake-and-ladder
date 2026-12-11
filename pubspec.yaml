@@ -36,7 +36,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^2.0.0
-  flutter_riverpod: ^3.4.3
+  flutter_riverpod: ^3.5.0
   audioplayers: ^6.8.1
   shared_preferences: ^2.5.5
 
@@ -45,7 +45,7 @@ dependencies:
   shelf_static: ^1.2.0
   shelf_web_socket: ^3.0.0
   web_socket_channel: ^3.0.0
-  sqlite3: ^3.8.0
+  sqlite3: ^3.9.2
   http: ^1.6.0
   crypto: ^3.0.8
   # Password hashing for the admin accounts (lib/server/auth.dart): one
@@ -59,9 +59,9 @@ dependencies:
   # (MediaStreamWeb / HTMLAudioElement); both are direct deps because the
   # voice code imports them itself, not only via flutter_webrtc.
   flutter_webrtc: ^1.6.3
-  dart_webrtc: ^1.8.2
+  dart_webrtc: ^1.9.0
   web: ^1.1.2
-  record: ^7.1.2
+  record: ^7.2.0
   path_provider: ^2.1.6
 
 dev_dependencies:
