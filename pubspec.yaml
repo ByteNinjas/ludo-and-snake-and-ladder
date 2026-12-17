@@ -53,7 +53,7 @@ dependencies:
   # schedule is built to cost real time per password, which PBKDF2 in pure
   # Dart made painful at OWASP-scale parameters. Pure Dart, so the server's
   # Dart VM runs it with no native build.
-  bcrypt: ^1.2.0
+  bcrypt: ^1.2.2
   # Table voice chat: WebRTC peer-to-peer audio, signalled over the game's
   # WebSocket. dart_webrtc + web are the browser side of that glue
   # (MediaStreamWeb / HTMLAudioElement); both are direct deps because the
