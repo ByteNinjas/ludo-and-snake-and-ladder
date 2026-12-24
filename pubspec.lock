@@ -157,10 +157,10 @@ packages:
     dependency: "direct main"
     description:
       name: dart_webrtc
-      sha256: bf1e7e199af4668f874b4e49fa3cecc5ef6cbc374966ea41668d1bab62c924a2
+      sha256: "834142def86af91976666e674705a655f5bbabe185a80bfd0446e65cc905096a"
       url: "https://pub.dev"
     source: hosted
-    version: "1.9.0"
+    version: "1.9.1"
   fake_async:
     dependency: "direct dev"
     description:
